@@ -1,4 +1,4 @@
---// HPG 8.0 OMNI PRODUCTION ENGINE — UNROLLED MAXIMALIST SPECIFICATION (PATCHED)
+--// HPG 8.0 OMNI PRODUCTION ENGINE — UNROLLED MAXIMALIST SPECIFICATION (PATCHED MULTI-TAB)
 --// AUTHOR: HPG SYSTEMS DEV TEAM
 --// COMPATIBILITY: HIGH-TIER MOBILE/PC EXECUTION ENVIRONMENT
 --// PROTOCOL: ZERO COMPRESSION / ALL FEATURES EXPLICITLY SEPARATED / SYNTAX PATCHED
@@ -522,102 +522,115 @@ end))
 --========================================================================================
 -- FEATURE BLOCK 11: CORE INTERFACE REGISTER & USER INTERFACE CALLBACK COMPILING
 --========================================================================================
-Tabs.Controls:CreateDropdown({Name = "Active Domain Matrix Engine", Options = {"None", "Unlimited Void", "Malevolent Shrine"}, CurrentOption = "None", MultipleOptions = false, Callback = function(s) HPG_Engine.Config.ActiveDomain = s[1] or s end})
-Tabs.Controls:CreateSlider({Name = "Domain Target Vector Radius", Min = 20, Max = 150, CurrentValue = 60, Increment = 5, Callback = function(v) HPG_Engine.Config.DomainRadius = v end})
-Tabs.Controls:CreateToggle({Name = "Auto Match Time/Clock Engine", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AutoClockSync = v end})
-Tabs.Controls:CreateToggle({Name = "Auto Ground Supply Magnet", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AutoSupplySnatcher = v end})
-Tabs.Controls:CreateToggle({Name = "Auto Consumption Vitals Engine", CurrentValue = false, Callback = function(v) HPG_Engine.Config.AutoConsumeVitals = v end})
-Tabs.Controls:CreateToggle({Name = "Persistent Anti-AFK Protection", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AntiAfkProtection = v end})
-Tabs.Controls:CreateButton({Name = "Complete System Core Shutdown", Callback = function()
-    HPG_Engine._IS_RUNNING = false
-    HudGui:Destroy()
-    for _, c in ipairs(HPG_Engine.Cache.Connections) do pcall(c.Disconnect, c) end
-    for _, t in ipairs(HPG_Engine.Cache.Threads) do pcall(task.cancel, t) end
-    ClearEsp()
-    if getgenv().Rayfield then getgenv().Rayfield:Destroy() end
-end})
 
-Tabs.Movement:CreateInput({Name = "Target Vector Walkspeed", PlaceholderText = "16", RemoveTextAfterFocusLost = false, Callback = function(t) HPG_Engine.Config.WalkSpeed = tonumber(t) or 16 end})
-Tabs.Movement:CreateToggle({Name = "Linear Physics Flight Mechanism", CurrentValue = false, Callback = function(v) HPG_Engine.Config.FlyEnabled = v HPG_Engine.Config.TweenFlyActive = false end})
-Tabs.Movement:CreateToggle({Name = "Anti-Cheat Bypass Flight Layer", CurrentValue = false, Callback = function(v) HPG_Engine.Config.FlyEnabled = v HPG_Engine.Config.TweenFlyActive = v end})
-Tabs.Movement:CreateToggle({Name = "Noclip Part-Collision Bypass", CurrentValue = false, Callback = function(v) HPG_Engine.Config.Noclip = v end})
-Tabs.Movement:CreateButton({Name = "Get Click-to-Teleport Tool Asset", Callback = function()
-    local bp = Players.LocalPlayer:FindFirstChild("Backpack")
-    if bp then
-        local t = Instance.new("Tool", bp)
-        t.Name = "HPG Click Warp"
-        t.RequiresHandle = false
-        t.Activated:Connect(function()
-            local root = GetRootPart()
-            local mouse = Players.LocalPlayer:GetMouse()
-            if root and mouse.Hit then root.CFrame = CF_NEW(mouse.Hit.Position + V3_NEW(0,3,0)) end
-        end)
-    end
-end})
-Tabs.Movement:CreateButton({Name = "Re-Render Structural Camouflage Morph", Callback = function()
-    local char = GetLocalCharacter()
-    if char then
-        for _, part in ipairs(char:GetChildren()) do
-            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                part.Color = Color3.fromRGB(30, 30, 35)
-                part.Material = Enum.Material.CorrodedMetal
+-- Tab 1: Controls Initialization
+SafelyExecute(function()
+    Tabs.Controls:CreateDropdown({Name = "Active Domain Matrix Engine", Options = {"None", "Unlimited Void", "Malevolent Shrine"}, CurrentOption = "None", MultipleOptions = false, Callback = function(s) HPG_Engine.Config.ActiveDomain = s[1] or s end})
+    Tabs.Controls:CreateSlider({Name = "Domain Target Vector Radius", Min = 20, Max = 150, CurrentValue = 60, Increment = 5, Callback = function(v) HPG_Engine.Config.DomainRadius = v end})
+    Tabs.Controls:CreateToggle({Name = "Auto Match Time/Clock Engine", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AutoClockSync = v end})
+    Tabs.Controls:CreateToggle({Name = "Auto Ground Supply Magnet", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AutoSupplySnatcher = v end})
+    Tabs.Controls:CreateToggle({Name = "Auto Consumption Vitals Engine", CurrentValue = false, Callback = function(v) HPG_Engine.Config.AutoConsumeVitals = v end})
+    Tabs.Controls:CreateToggle({Name = "Persistent Anti-AFK Protection", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AntiAfkProtection = v end})
+    Tabs.Controls:CreateButton({Name = "Complete System Core Shutdown", Callback = function()
+        HPG_Engine._IS_RUNNING = false
+        if HudGui then HudGui:Destroy() end
+        for _, c in ipairs(HPG_Engine.Cache.Connections) do pcall(c.Disconnect, c) end
+        for _, t in ipairs(HPG_Engine.Cache.Threads) do pcall(task.cancel, t) end
+        ClearEsp()
+        if getgenv().Rayfield then getgenv().Rayfield:Destroy() end
+    end})
+end, "Tabs.Controls Registration")
+
+-- Tab 2: Movement Initialization
+SafelyExecute(function()
+    Tabs.Movement:CreateInput({Name = "Target Vector Walkspeed", PlaceholderText = "16", RemoveTextAfterFocusLost = false, Callback = function(t) HPG_Engine.Config.WalkSpeed = tonumber(t) or 16 end})
+    Tabs.Movement:CreateToggle({Name = "Linear Physics Flight Mechanism", CurrentValue = false, Callback = function(v) HPG_Engine.Config.FlyEnabled = v HPG_Engine.Config.TweenFlyActive = false end})
+    Tabs.Movement:CreateToggle({Name = "Anti-Cheat Bypass Flight Layer", CurrentValue = false, Callback = function(v) HPG_Engine.Config.FlyEnabled = v HPG_Engine.Config.TweenFlyActive = v end})
+    Tabs.Movement:CreateToggle({Name = "Noclip Part-Collision Bypass", CurrentValue = false, Callback = function(v) HPG_Engine.Config.Noclip = v end})
+    Tabs.Movement:CreateButton({Name = "Get Click-to-Teleport Tool Asset", Callback = function()
+        local bp = Players.LocalPlayer:FindFirstChild("Backpack")
+        if bp then
+            local t = Instance.new("Tool", bp)
+            t.Name = "HPG Click Warp"
+            t.RequiresHandle = false
+            t.Activated:Connect(function()
+                local root = GetRootPart()
+                local mouse = Players.LocalPlayer:GetMouse()
+                if root and mouse.Hit then root.CFrame = CF_NEW(mouse.Hit.Position + V3_NEW(0,3,0)) end
+            end)
+        end
+    end})
+    Tabs.Movement:CreateButton({Name = "Re-Render Structural Camouflage Morph", Callback = function()
+        local char = GetLocalCharacter()
+        if char then
+            for _, part in ipairs(char:GetChildren()) do
+                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                    part.Color = Color3.fromRGB(30, 30, 35)
+                    part.Material = Enum.Material.CorrodedMetal
+                end
             end
         end
-    end
-end})
+    end})
+end, "Tabs.Movement Registration")
 
-Tabs.Teleport:CreateDropdown({Name = "Evasion Avoidance Selection", Options = {"Infinite Jump", "Reactive Run", "Both"}, CurrentOption = "Both", MultipleOptions = false, Callback = function(s) HPG_Engine.Config.EvasionMethod = s[1] or s end})
-Tabs.Teleport:CreateToggle({Name = "Panic Critical Base Teleport", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EmergencyWarp = v end})
-Tabs.Teleport:CreateButton({Name = "Force Teleport to Home Base", Callback = function()
-    local bName = Players.LocalPlayer:GetAttribute("AssignedBunkerName")
-    local r = GetRootPart()
-    if r and bName and Workspace:FindFirstChild("Bunkers") and Workspace.Bunkers:FindFirstChild(bName) then
-        local spawn = Workspace.Bunkers[bName]:FindFirstChild("SpawnLocation")
-        if spawn then r.CFrame = spawn.CFrame + V3_NEW(0,3,0) end
-    end
-end})
-Tabs.Teleport:CreateButton({Name = "Warp to Safe Trading Output Sector", Callback = function()
-    local r = GetRootPart()
-    if r then r.CFrame = CF_NEW(143, 5, -118) end
-end})
-Tabs.Teleport:CreateButton({Name = "Trigger Instant Clean Server Hop", Callback = function()
-    if #Players:GetPlayers() > 1 then TeleportService:Teleport(game.PlaceId, Players.LocalPlayer) end
-end})
-
--- Waypoint Database Unrolled Hooks
-Tabs.Teleport:CreateInput({Name = "Waypoint Registry Key Label", PlaceholderText = "Spot_1", RemoveTextAfterFocusLost = false, Callback = function(t) if t ~= "" then HPG_Engine.State.WaypointNameInput = t end end})
-Tabs.Teleport:CreateButton({Name = "Write Current Vector Coordinates (+)", Callback = function()
-    local r = GetRootPart()
-    if r then HPG_Engine.State.Checkpoints[HPG_Engine.State.WaypointNameInput] = r.CFrame end
-end})
-Tabs.Teleport:CreateButton({Name = "Execute Warp to Saved Target Coordinates", Callback = function()
-    local r = GetRootPart()
-    local savedCF = HPG_Engine.State.Checkpoints[HPG_Engine.State.WaypointNameInput]
-    if r and savedCF then r.CFrame = savedCF end
-end})
-
-Tabs.Assets:CreateToggle({Name = "Draw Food Proximity ESP Visualizers", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspFood = v end})
-Tabs.Assets:CreateToggle({Name = "Draw Resource Nodes ESP Visualizers", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspMaterials = v end})
-Tabs.Assets:CreateToggle({Name = "Draw Map Landmark Navigation Highlights", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspLandmarks = v end})
-
-Tabs.Assets:CreateButton({Name = "Execute Sector Grid Scan for Furnitures", Callback = function()
-    table.clear(HPG_Engine.State.DetectedFurnitures)
-    for _, item in ipairs(Workspace:GetDescendants()) do
-        if item:IsA("Model") and (item:FindFirstChild("Furniture") or string.find(string.lower(item.Name), "chair") or string.find(string.lower(item.Name), "table")) then
-            HPG_Engine.State.DetectedFurnitures[item.Name] = item
+-- Tab 3: Teleport & Threats Initialization
+SafelyExecute(function()
+    Tabs.Teleport:CreateDropdown({Name = "Evasion Avoidance Selection", Options = {"Infinite Jump", "Reactive Run", "Both"}, CurrentOption = "Both", MultipleOptions = false, Callback = function(s) HPG_Engine.Config.EvasionMethod = s[1] or s end})
+    Tabs.Teleport:CreateToggle({Name = "Panic Critical Base Teleport", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EmergencyWarp = v end})
+    Tabs.Teleport:CreateButton({Name = "Force Teleport to Home Base", Callback = function()
+        local bName = Players.LocalPlayer:GetAttribute("AssignedBunkerName")
+        local r = GetRootPart()
+        if r and bName and Workspace:FindFirstChild("Bunkers") and Workspace.Bunkers:FindFirstChild(bName) then
+            local spawn = Workspace.Bunkers[bName]:FindFirstChild("SpawnLocation")
+            if spawn then r.CFrame = spawn.CFrame + V3_NEW(0,3,0) end
         end
-    end
-end})
-Tabs.Assets:CreateButton({Name = "Bring All Detected Sector Objects to Player", Callback = function()
-    local r = GetRootPart()
-    if r then
-        for _, f in pairs(HPG_Engine.State.DetectedFurnitures) do
-            if f and f.Parent then
-                local p = f:IsA("BasePart") and f or f:FindFirstChildOfClass("BasePart")
-                if p then p.CFrame = r.CFrame * CF_NEW(0, 0, -5) end
+    end})
+    Tabs.Teleport:CreateButton({Name = "Warp to Safe Trading Output Sector", Callback = function()
+        local r = GetRootPart()
+        if r then r.CFrame = CF_NEW(143, 5, -118) end
+    end})
+    Tabs.Teleport:CreateButton({Name = "Trigger Instant Clean Server Hop", Callback = function()
+        if #Players:GetPlayers() > 1 then TeleportService:Teleport(game.PlaceId, Players.LocalPlayer) end
+    end})
+
+    -- Waypoint Registration Sub-Block
+    Tabs.Teleport:CreateInput({Name = "Waypoint Registry Key Label", PlaceholderText = "Spot_1", RemoveTextAfterFocusLost = false, Callback = function(t) if t ~= "" then HPG_Engine.State.WaypointNameInput = t end end})
+    Tabs.Teleport:CreateButton({Name = "Write Current Vector Coordinates (+)", Callback = function()
+        local r = GetRootPart()
+        if r then HPG_Engine.State.Checkpoints[HPG_Engine.State.WaypointNameInput] = r.CFrame end
+    end})
+    Tabs.Teleport:CreateButton({Name = "Execute Warp to Saved Target Coordinates", Callback = function()
+        local r = GetRootPart()
+        local savedCF = HPG_Engine.State.Checkpoints[HPG_Engine.State.WaypointNameInput]
+        if r and savedCF then r.CFrame = savedCF end
+    end})
+end, "Tabs.Teleport Registration")
+
+-- Tab 4: Assets & Radar Highlights Initialization
+SafelyExecute(function()
+    Tabs.Assets:CreateToggle({Name = "Draw Food Proximity ESP Visualizers", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspFood = v end})
+    Tabs.Assets:CreateToggle({Name = "Draw Resource Nodes ESP Visualizers", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspMaterials = v end})
+    Tabs.Assets:CreateToggle({Name = "Draw Map Landmark Navigation Highlights", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspLandmarks = v end})
+
+    Tabs.Assets:CreateButton({Name = "Execute Sector Grid Scan for Furnitures", Callback = function()
+        table.clear(HPG_Engine.State.DetectedFurnitures)
+        for _, item in ipairs(Workspace:GetDescendants()) do
+            if item:IsA("Model") and (item:FindFirstChild("Furniture") or string.find(string.lower(item.Name), "chair") or string.find(string.lower(item.Name), "table")) then
+                HPG_Engine.State.DetectedFurnitures[item.Name] = item
             end
         end
-    end
-end})
+    end})
+    Tabs.Assets:CreateButton({Name = "Bring All Detected Sector Objects to Player", Callback = function()
+        local r = GetRootPart()
+        if r then
+            for _, f in pairs(HPG_Engine.State.DetectedFurnitures) do
+                if f and f.Parent then
+                    local p = f:IsA("BasePart") and f or f:FindFirstChildOfClass("BasePart")
+                    if p then p.CFrame = r.CFrame * CF_NEW(0, 0, -5) end
+                end
+            end
+        end
+    end})
+end, "Tabs.Assets Registration")
 
 SystemNotify("Exploded Engine Operational", "All systems explicitly separated and compiled successfully.")
