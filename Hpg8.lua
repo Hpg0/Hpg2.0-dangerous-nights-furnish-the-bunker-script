@@ -1,11 +1,15 @@
---// HPG 8.0 OMNI PRODUCTION ENGINE — UNROLLED MAXIMALIST SPECIFICATION (PATCHED MULTI-TAB)
---// AUTHOR: HPG SYSTEMS DEV TEAM
---// COMPATIBILITY: HIGH-TIER MOBILE/PC EXECUTION ENVIRONMENT
---// PROTOCOL: ZERO COMPRESSION / ALL FEATURES EXPLICITLY SEPARATED / SYNTAX PATCHED
+--// =========================================================
+--// HPG 8.2 V2 HYBRID ENGINE
+--// DANGEROUS NIGHT HYBRID RUNTIME
+--// FEATURES + DIAGNOSTICS + RECONCILIATION
+--// =========================================================
 
-assert(game, "Execution environment uninitialized.")
+assert(game, "Execution environment failed.")
 
---// SYSTEM SERVICE REGISTRY
+--// =========================================================
+--// SERVICES
+--// =========================================================
+
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
@@ -13,624 +17,1263 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local TeleportService = game:GetService("TeleportService")
-local Debris = game:GetService("Debris")
 local VirtualUser = game:GetService("VirtualUser")
 local CoreGui = game:GetService("CoreGui")
 
---// GLOBAL CONFIGURATION MATRIX
-local HPG_Engine = {
-    _VERSION = "8.0.0-Maxima.Pro-Exploded-Patched",
-    _IS_RUNNING = true,
-    
+local LocalPlayer = Players.LocalPlayer
+
+--// =========================================================
+--// ENGINE CORE
+--// =========================================================
+
+local HPG = {
+
+    Version = "8.2 V2",
+
+    Running = true,
+
     Config = {
+
         WalkSpeed = 16,
-        FlySpeed = 50,
-        FlyEnabled = false,
-        TweenFlyActive = false,
+        FlySpeed = 55,
+
+        Fly = false,
+        TweenFly = false,
         Noclip = false,
-        MonsterAvoidance = true,
         Fullbright = false,
+
+        AutoSnatcher = true,
+        AutoVitals = false,
         AutoClockSync = true,
-        AutoSupplySnatcher = true,
-        EspFood = false,
-        EspMaterials = false,
-        EspLandmarks = false,
-        HudVisible = true,
-        HudWidth = 220,
-        HudHeight = 115,
-        AutoConsumeVitals = false,
-        SelectedTargetFurniture = "None",
-        EvasionMethod = "Both",
-        EmergencyWarp = false,
-        SafeDistanceThreshold = 25,
-        CriticalPanicThreshold = 8,
-        ActiveDomain = "None",
-        DomainRadius = 60,
-        ActiveThemePalette = "DefaultDark",
-        AntiAfkProtection = true
+        AutoAntiAFK = true,
+
+        MonsterESP = false,
+        FoodESP = false,
+        MaterialESP = false,
+        LandmarkESP = false,
+
+        InfiniteJump = true,
+
+        ThreatRun = true,
+        PanicWarp = false,
+
+        ThreatDistance = 35,
+        PanicDistance = 8,
+
+        ScanDelay = 1,
+
+        HudVisible = true
     },
-    
+
     State = {
-        Vitals = { Food = 100, Water = 100 },
-        Monsters = {},
-        IsNightTime = false,
-        Checkpoints = {},
-        SelectedWaypoint = nil,
-        WaypointNameInput = "Spot_1",
-        ActiveEspObjects = {},
-        DetectedFurnitures = {},
-        IsEvading = false,
-        SpeedOverdriveActive = false
+
+        IsNight = false,
+        ThreatDetected = false,
+        LastError = "None",
+        LastModule = "None",
+
+        ClosestMonster = nil,
+
+        RuntimeSeconds = 0,
+
+        Food = 100,
+        Water = 100,
+
+        Bunker = "Unknown"
     },
-    
+
     Cache = {
-        OriginalLighting = {
-            Ambient = Lighting.Ambient,
-            OutdoorAmbient = Lighting.OutdoorAmbient,
-            Brightness = Lighting.Brightness,
-            ClockTime = Lighting.ClockTime,
-            GlobalShadows = Lighting.GlobalShadows
-        },
+
         Connections = {},
         Threads = {},
-        Consumables = {"Pizza", "Cola", "Burger", "Donut", "BloxyCola", "WaterBottle", "BirthdayCake"}
+        ESP = {},
+        Logs = {},
+        Waypoints = {},
+        Furniture = {},
+
+        Consumables = {
+            "Pizza",
+            "Burger",
+            "Cola",
+            "BloxyCola",
+            "WaterBottle",
+            "Donut"
+        }
     }
 }
 
-getgenv().HPG_Config = HPG_Engine.Config
+--// =========================================================
+--// DIAGNOSTICS CORE
+--// =========================================================
 
---// MATHEMATICAL ENGINE LAYER
-local RAD = math.rad
-local SIN = math.sin
-local COS = math.cos
-local FLOOR = math.floor
-local RANDOM = math.random
-local CF_NEW = CFrame.new
-local CF_ANGLES = CFrame.Angles
-local V3_ZERO = Vector3.zero
-local V3_NEW = Vector3.new
+local Diagnostics = {}
 
---// SYSTEM CORE UTILITIES
-local function SafelyExecute(Closure, ErrorContext)
-    local success, exception = pcall(Closure)
-    if not success then
-        warn("[HPG EXCEPTION] " .. tostring(ErrorContext) .. " -> " .. tostring(exception))
-    end
-    return success
-end
+function Diagnostics:Log(Module, Text)
 
-local function GetLocalCharacter()
-    return Players.LocalPlayer and Players.LocalPlayer.Character
-end
+    local Final = "[HPG]["..Module.."] "..Text
 
-local function GetRootPart()
-    local char = GetLocalCharacter()
-    return char and char:FindFirstChild("HumanoidRootPart")
-end
+    print(Final)
 
-local function GetHumanoid()
-    local char = GetLocalCharacter()
-    return char and char:FindFirstChildOfClass("Humanoid")
-end
+    table.insert(HPG.Cache.Logs, 1, Final)
 
-local function SystemNotify(Title, Content)
-    if getgenv().Rayfield then
-        getgenv().Rayfield:Notify({ Title = Title, Content = Content, Duration = 3 })
+    if #HPG.Cache.Logs > 40 then
+        table.remove(HPG.Cache.Logs, #HPG.Cache.Logs)
     end
 end
 
---// UI SETUP FRAMEWORK
-local FrameworkSuccess, Rayfield = pcall(function()
-    return loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+function Diagnostics:Error(Module, ErrorText)
+
+    warn("[HPG FAILURE]["..Module.."] "..tostring(ErrorText))
+
+    HPG.State.LastModule = Module
+    HPG.State.LastError = tostring(ErrorText)
+
+    self:Log(Module, "FAILURE DETECTED")
+end
+
+function Diagnostics:Protect(Module, Callback)
+
+    local Success, ErrorText = pcall(Callback)
+
+    if not Success then
+        self:Error(Module, ErrorText)
+    end
+end
+
+function Diagnostics:Heartbeat(Module)
+
+    self:Log(Module, "HEARTBEAT ACTIVE")
+end
+
+--// =========================================================
+--// UTILITIES
+--// =========================================================
+
+local Utility = {}
+
+function Utility:GetCharacter()
+    return LocalPlayer.Character
+end
+
+function Utility:GetRoot()
+
+    local Character = self:GetCharacter()
+
+    if Character then
+        return Character:FindFirstChild("HumanoidRootPart")
+    end
+end
+
+function Utility:GetHumanoid()
+
+    local Character = self:GetCharacter()
+
+    if Character then
+        return Character:FindFirstChildOfClass("Humanoid")
+    end
+end
+
+function Utility:Teleport(CF)
+
+    local Root = self:GetRoot()
+
+    if Root then
+        Root.CFrame = CF
+    end
+end
+
+function Utility:Notify(Title, Content)
+
+    if Rayfield then
+
+        Rayfield:Notify({
+            Title = Title,
+            Content = Content,
+            Duration = 4
+        })
+    end
+end
+
+--// =========================================================
+--// LOADER
+--// =========================================================
+
+local Loader = Instance.new("ScreenGui")
+Loader.Name = "HPG82V2Loader"
+Loader.Parent = CoreGui
+Loader.ResetOnSpawn = false
+
+local Main = Instance.new("Frame")
+Main.Parent = Loader
+Main.Size = UDim2.new(0,340,0,190)
+Main.Position = UDim2.new(.5,-170,.5,-95)
+Main.BackgroundColor3 = Color3.fromRGB(15,15,15)
+
+Instance.new("UICorner", Main)
+
+local Title = Instance.new("TextLabel")
+Title.Parent = Main
+Title.Size = UDim2.new(1,0,0,60)
+Title.BackgroundTransparency = 1
+Title.Text = "HPG 8.2 V2"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 30
+Title.TextColor3 = Color3.new(1,1,1)
+
+local Loading = Instance.new("TextLabel")
+Loading.Parent = Main
+Loading.Size = UDim2.new(1,0,0,40)
+Loading.Position = UDim2.new(0,0,0,90)
+Loading.BackgroundTransparency = 1
+Loading.Font = Enum.Font.Code
+Loading.TextSize = 22
+Loading.TextColor3 = Color3.fromRGB(0,255,127)
+
+for i = 1,100 do
+
+    Loading.Text = "[~"..i.."%]"
+    task.wait(.01)
+end
+
+task.wait(.5)
+
+Loader:Destroy()
+
+--// =========================================================
+--// RAYFIELD
+--// =========================================================
+
+local Success, Rayfield = pcall(function()
+
+    return loadstring(game:HttpGet(
+        "https://sirius.menu/rayfield"
+    ))()
 end)
-if not FrameworkSuccess or not Rayfield then error("UI Framework Pipeline Failed.") end
-getgenv().Rayfield = Rayfield
+
+if not Success then
+    warn("Rayfield failed.")
+    return
+end
+
+--// =========================================================
+--// WINDOW
+--// =========================================================
 
 local Window = Rayfield:CreateWindow({
-    Name = "HPG 8.0 Maxima Exploded Pro",
-    LoadingTitle = "HPG MASTER LOGIC SYSTEM",
-    LoadingSubtitle = "Compiling Patched Feature Tree...",
-    ConfigurationSaving = { Enabled = false },
+
+    Name = "HPG 8.2 V2 HYBRID",
+
+    LoadingTitle = "HPG Runtime",
+
+    LoadingSubtitle = "Diagnostics + Production",
+
+    ConfigurationSaving = {
+        Enabled = false
+    },
+
     KeySystem = false
 })
 
-local Tabs = {
-    Controls = Window:CreateTab("Main Controls", 4483362458),
-    Movement = Window:CreateTab("Movement & Morph", 4483362458),
-    Teleport = Window:CreateTab("Threats & Warps", 4483362458),
-    Assets   = Window:CreateTab("Radar & Assets", 4483362458)
-}
+--// =========================================================
+--// TABS
+--// =========================================================
 
---// NATIVE HUD FRAMEWORK
-if CoreGui:FindFirstChild("HPG_StatusHUD_Mobile") then CoreGui.HPG_StatusHUD_Mobile:Destroy() end
-local HudGui = Instance.new("ScreenGui", CoreGui)
-HudGui.Name = "HPG_StatusHUD_Mobile"
-local HudPanel = Instance.new("Frame", HudGui)
-HudPanel.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-HudPanel.Size = UDim2.new(0, 220, 0, 115)
-HudPanel.Position = UDim2.new(0, 15, 1, -145)
-Instance.new("UICorner", HudPanel).CornerRadius = UDim.new(0, 8)
-local HudStroke = Instance.new("UIStroke", HudPanel)
-HudStroke.Color = Color3.fromRGB(40, 40, 45)
+local MainTab = Window:CreateTab("Main", 4483362458)
+local MovementTab = Window:CreateTab("Movement", 4483362458)
+local ESPTab = Window:CreateTab("ESP", 4483362458)
+local ThreatTab = Window:CreateTab("Threat", 4483362458)
+local AssetsTab = Window:CreateTab("Assets", 4483362458)
+local UtilityTab = Window:CreateTab("Utility", 4483362458)
+local DebugTab = Window:CreateTab("Diagnostics", 4483362458)
 
-local function CreateHudLabel(Text, PosY)
-    local label = Instance.new("TextLabel", HudPanel)
-    label.Size = UDim2.new(1, -20, 0, 18)
-    label.Position = UDim2.new(0, 10, 0, PosY)
-    label.BackgroundTransparency = 1
-    label.TextColor3 = Color3.fromRGB(240, 240, 245)
-    label.Font = Enum.Font.SourceSansBold
-    label.TextSize = 13
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Text = Text
-    return label
+--// =========================================================
+--// HUD
+--// =========================================================
+
+local HUD = Instance.new("ScreenGui")
+HUD.Name = "HPG82V2HUD"
+HUD.Parent = CoreGui
+
+local Panel = Instance.new("Frame")
+Panel.Parent = HUD
+Panel.Size = UDim2.new(0,240,0,145)
+Panel.Position = UDim2.new(0,15,1,-165)
+Panel.BackgroundColor3 = Color3.fromRGB(12,12,12)
+
+Instance.new("UICorner", Panel)
+
+local function CreateLabel(Text, Y)
+
+    local Label = Instance.new("TextLabel")
+
+    Label.Parent = Panel
+    Label.Size = UDim2.new(1,-10,0,18)
+    Label.Position = UDim2.new(0,5,0,Y)
+
+    Label.BackgroundTransparency = 1
+
+    Label.TextColor3 = Color3.new(1,1,1)
+    Label.Font = Enum.Font.Code
+    Label.TextSize = 14
+
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+
+    Label.Text = Text
+
+    return Label
 end
 
-local PhaseLabel = CreateHudLabel("⏳ Cycle: Syncing...", 8)
-local FoodLabel = CreateHudLabel("🍖 Food Matrix: Waiting...", 28)
-local WaterLabel = CreateHudLabel("💧 Fluid Matrix: Waiting...", 48)
-local TargetBunkerLabel = CreateHudLabel("🏠 Base Anchor: Unlinked", 68)
-local AlarmLabel = CreateHudLabel("🚨 Threat Evaluator: ONLINE", 88)
-AlarmLabel.TextColor3 = Color3.fromRGB(0, 220, 110)
+local RuntimeLabel = CreateLabel("Runtime: 0s", 5)
+local ThreatLabel = CreateLabel("Threat: SAFE", 25)
+local FoodLabel = CreateLabel("Food: 100%", 45)
+local WaterLabel = CreateLabel("Water: 100%", 65)
+local BunkerLabel = CreateLabel("Bunker: Unknown", 85)
+local FailureLabel = CreateLabel("Last Failure: None", 105)
 
---========================================================================================
--- FEATURE BLOCK 1: DEDICATED DOMAIN EXPANSION LAYER (UNLIMITED VOID / MALEVOLENT SHRINE)
---========================================================================================
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(0.2)
-        local root = GetRootPart()
-        if root and HPG_Engine.Config.ActiveDomain ~= "None" then
-            local targets = {}
-            for _, player in ipairs(Players:GetPlayers()) do
-                if player ~= Players.LocalPlayer and player.Character then
-                    local pRoot = player.Character:FindFirstChild("HumanoidRootPart")
-                    if pRoot and (root.Position - pRoot.Position).Magnitude <= HPG_Engine.Config.DomainRadius then
-                        table.insert(targets, pRoot)
-                    end
-                end
-            end
-            
-            if #targets > 0 then
-                if HPG_Engine.Config.ActiveDomain == "Unlimited Void" then
-                    local bunkers = Workspace:FindFirstChild("Bunkers")
-                    for _, tRoot in ipairs(targets) do
-                        if not bunkers or not tRoot:IsDescendantOf(bunkers) then
-                            local degreeOffset = 0
-                            for _, furniture in pairs(HPG_Engine.State.DetectedFurnitures) do
-                                if furniture and furniture.Parent then
-                                    local fPart = furniture:IsA("BasePart") and furniture or furniture:FindFirstChildOfClass("BasePart")
-                                    if fPart then
-                                        degreeOffset = degreeOffset + 45
-                                        fPart.CFrame = tRoot.CFrame * CF_NEW(SIN(RAD(degreeOffset)) * 5, 0, COS(RAD(degreeOffset)) * 5)
-                                        fPart.Velocity = V3_ZERO
-                                    end
-                                end
-                            end
-                        end
-                    end
-                elseif HPG_Engine.Config.ActiveDomain == "Malevolent Shrine" and #HPG_Engine.State.Monsters > 0 then
-                    for _, monster in ipairs(HPG_Engine.State.Monsters) do
-                        local mRoot = monster:FindFirstChild("HumanoidRootPart")
-                        local randomTarget = targets[RANDOM(1, #targets)]
-                        if mRoot and randomTarget then
-                            mRoot.CFrame = randomTarget.CFrame * CF_NEW(0, 1, -3)
-                        end
-                    end
-                end
-            end
-        end
+--// =========================================================
+--// RUNTIME CLOCK
+--// =========================================================
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(1)
+
+        HPG.State.RuntimeSeconds += 1
+
+        RuntimeLabel.Text =
+            "Runtime: "..HPG.State.RuntimeSeconds.."s"
     end
 end))
 
---========================================================================================
--- FEATURE BLOCK 2: DEDICATED RESOURCE & SUPPLY SNATCHER AUTOMATION
---========================================================================================
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(0.5)
-        if HPG_Engine.Config.AutoSupplySnatcher and not HPG_Engine.State.IsNightTime then
-            local root = GetRootPart()
-            local bunkers = Workspace:FindFirstChild("Bunkers")
-            if root then
-                for _, obj in ipairs(Workspace:GetChildren()) do
-                    if not string.find(obj.Name, "Bunker") and (not bunkers or not obj:IsDescendantOf(bunkers)) then
-                        if table.find(HPG_Engine.Cache.Consumables, obj.Name) or string.find(string.lower(obj.Name), "drop") then
-                            local part = obj:IsA("BasePart") and obj or obj:FindFirstChildOfClass("BasePart") or obj:FindFirstChild("Handle")
-                            if part then
-                                local currentCF = root.CFrame
-                                root.CFrame = part.CFrame * CF_NEW(0, 3, 0)
-                                task.wait(0.15)
-                                local prompt = obj:FindFirstChildOfClass("ProximityPrompt") or part:FindFirstChildOfClass("ProximityPrompt")
-                                if prompt and prompt.Enabled then
-                                    fireproximityprompt(prompt, prompt.MaxActivationDistance)
-                                end
-                                task.wait(0.1)
-                                root.CFrame = currentCF
+--// =========================================================
+--// NIGHT DETECTOR
+--// =========================================================
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(1)
+
+        Diagnostics:Protect("ClockSync", function()
+
+            local IsNight =
+                Lighting.ClockTime >= 18
+                or Lighting.ClockTime <= 6
+
+            HPG.State.IsNight = IsNight
+
+            if HPG.Config.AutoClockSync then
+                HPG.Config.Fullbright = IsNight
+            end
+        end)
+    end
+end))
+
+--// =========================================================
+--// AUTO VITALS
+--// =========================================================
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(.5)
+
+        Diagnostics:Protect("Vitals", function()
+
+            local Food =
+                LocalPlayer:GetAttribute("Food")
+                or LocalPlayer:GetAttribute("Hunger")
+                or 100
+
+            local Water =
+                LocalPlayer:GetAttribute("Water")
+                or LocalPlayer:GetAttribute("Thirst")
+                or 100
+
+            HPG.State.Food = Food
+            HPG.State.Water = Water
+
+            FoodLabel.Text = "Food: "..Food.."%"
+            WaterLabel.Text = "Water: "..Water.."%"
+
+            local Bunker =
+                LocalPlayer:GetAttribute("AssignedBunkerName")
+                or "Unknown"
+
+            BunkerLabel.Text =
+                "Bunker: "..Bunker
+
+            if HPG.Config.AutoVitals then
+
+                local Backpack =
+                    LocalPlayer:FindFirstChild("Backpack")
+
+                local Humanoid =
+                    Utility:GetHumanoid()
+
+                if Backpack and Humanoid then
+
+                    if Food < 35 or Water < 35 then
+
+                        for _, Tool in pairs(
+                            Backpack:GetChildren()
+                        ) do
+
+                            if table.find(
+                                HPG.Cache.Consumables,
+                                Tool.Name
+                            ) then
+
+                                Humanoid:EquipTool(Tool)
+
+                                task.wait(.1)
+
+                                Tool:Activate()
+
                                 break
                             end
                         end
                     end
                 end
             end
-        end
+        end)
     end
 end))
 
---========================================================================================
--- FEATURE BLOCK 3: DEDICATED THREAT DETECTION AND MONSTER SCANNER ENGINE
---========================================================================================
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(0.2)
-        table.clear(HPG_Engine.State.Monsters)
-        local root = GetRootPart()
-        local minDistance = 9999
-        local coreThreat = nil
-        
-        for _, folder in ipairs(Workspace:GetChildren()) do
-            if folder:IsA("Folder") and string.find(folder.Name, "Night") then
-                for _, monster in ipairs(folder:GetChildren()) do
-                    if monster:IsA("Model") and monster:FindFirstChild("HumanoidRootPart") then
-                        table.insert(HPG_Engine.State.Monsters, monster)
-                        if root then
-                            local dist = (root.Position - monster.HumanoidRootPart.Position).Magnitude
-                            if dist < minDistance then
-                                minDistance = dist
-                                coreThreat = monster.HumanoidRootPart
+--// =========================================================
+--// AUTO ANTI AFK
+--// =========================================================
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(15)
+
+        Diagnostics:Protect("AntiAFK", function()
+
+            if HPG.Config.AutoAntiAFK then
+
+                VirtualUser:CaptureController()
+
+                VirtualUser:ClickButton2(
+                    Vector2.new()
+                )
+            end
+        end)
+    end
+end))
+
+--// =========================================================
+--// AUTO SNATCHER
+--// =========================================================
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(.7)
+
+        Diagnostics:Protect("AutoSnatcher", function()
+
+            if not HPG.Config.AutoSnatcher then
+                return
+            end
+
+            local Root = Utility:GetRoot()
+
+            if not Root then
+                return
+            end
+
+            for _, Item in pairs(
+                Workspace:GetChildren()
+            ) do
+
+                local Lower =
+                    string.lower(Item.Name)
+
+                if string.find(Lower, "pizza")
+                or string.find(Lower, "burger")
+                or string.find(Lower, "cola")
+                or string.find(Lower, "drop") then
+
+                    local Part =
+                        Item:IsA("BasePart")
+                        and Item
+                        or Item:FindFirstChildOfClass(
+                            "BasePart"
+                        )
+
+                    if Part then
+
+                        local Old = Root.CFrame
+
+                        Root.CFrame =
+                            Part.CFrame
+                            + Vector3.new(0,3,0)
+
+                        task.wait(.15)
+
+                        local Prompt =
+                            Item:FindFirstChildOfClass(
+                                "ProximityPrompt"
+                            )
+
+                        if Prompt then
+                            fireproximityprompt(Prompt)
+                        end
+
+                        task.wait(.1)
+
+                        Root.CFrame = Old
+
+                        break
+                    end
+                end
+            end
+        end)
+    end
+end))
+
+--// =========================================================
+--// THREAT SYSTEM
+--// =========================================================
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(.4)
+
+        Diagnostics:Protect("ThreatSystem", function()
+
+            local Root = Utility:GetRoot()
+
+            if not Root then
+                return
+            end
+
+            HPG.State.ThreatDetected = false
+
+            local Closest = math.huge
+
+            for _, Folder in pairs(
+                Workspace:GetChildren()
+            ) do
+
+                if Folder:IsA("Folder")
+                and string.find(Folder.Name, "Night") then
+
+                    for _, Monster in pairs(
+                        Folder:GetChildren()
+                    ) do
+
+                        local MRoot =
+                            Monster:FindFirstChild(
+                                "HumanoidRootPart"
+                            )
+
+                        if MRoot then
+
+                            local Distance =
+                                (
+                                    Root.Position
+                                    - MRoot.Position
+                                ).Magnitude
+
+                            if Distance < Closest then
+                                Closest = Distance
+                            end
+
+                            if Distance <=
+                                HPG.Config.ThreatDistance then
+
+                                HPG.State.ThreatDetected = true
+
+                                ThreatLabel.Text =
+                                    "Threat: "..math.floor(
+                                        Distance
+                                    ).." studs"
+
+                                local Humanoid =
+                                    Utility:GetHumanoid()
+
+                                if Humanoid
+                                and HPG.Config.ThreatRun then
+
+                                    Humanoid.WalkSpeed = 60
+                                end
+
+                                if HPG.Config.PanicWarp
+                                and Distance <=
+                                    HPG.Config.PanicDistance then
+
+                                    local Bunker =
+                                        LocalPlayer:GetAttribute(
+                                            "AssignedBunkerName"
+                                        )
+
+                                    if Bunker
+                                    and Workspace:FindFirstChild(
+                                        "Bunkers"
+                                    ) then
+
+                                        local Folder2 =
+                                            Workspace.Bunkers:
+                                            FindFirstChild(
+                                                Bunker
+                                            )
+
+                                        if Folder2 then
+
+                                            local Spawn =
+                                                Folder2:
+                                                FindFirstChild(
+                                                    "SpawnLocation"
+                                                )
+
+                                            if Spawn then
+
+                                                Root.CFrame =
+                                                    Spawn.CFrame
+                                                    + Vector3.new(
+                                                        0,
+                                                        3,
+                                                        0
+                                                    )
+                                            end
+                                        end
+                                    end
+                                end
                             end
                         end
                     end
                 end
             end
-        end
-        
-        if coreThreat and minDistance < HPG_Engine.Config.SafeDistanceThreshold then
-            AlarmLabel.Text = "🚨 THREAT IMMINENT: " .. FLOOR(minDistance) .. " STUDS"
-            AlarmLabel.TextColor3 = Color3.fromRGB(255, 35, 35)
-            HPG_Engine.State.IsEvading = true
-            
-            if (HPG_Engine.Config.EvasionMethod == "Reactive Run" or HPG_Engine.Config.EvasionMethod == "Both") then
-                local humanoid = GetHumanoid()
-                if humanoid then humanoid.WalkSpeed = 65 end
-                HPG_Engine.State.SpeedOverdriveActive = true
+
+            if not HPG.State.ThreatDetected then
+
+                ThreatLabel.Text = "Threat: SAFE"
+
+                local Humanoid =
+                    Utility:GetHumanoid()
+
+                if Humanoid then
+                    Humanoid.WalkSpeed =
+                        HPG.Config.WalkSpeed
+                end
             end
-            
-            if HPG_Engine.Config.EmergencyWarp and minDistance <= HPG_Engine.Config.CriticalPanicThreshold then
-                local bName = Players.LocalPlayer:GetAttribute("AssignedBunkerName")
-                if bName and Workspace:FindFirstChild("Bunkers") and Workspace.Bunkers:FindFirstChild(bName) then
-                    local spawn = Workspace.Bunkers[bName]:FindFirstChild("SpawnLocation")
-                    if spawn and root then
-                        root.CFrame = spawn.CFrame + V3_NEW(0, 3, 0)
+        end)
+    end
+end))
+
+--// =========================================================
+--// ESP ENGINE
+--// =========================================================
+
+local function ApplyESP(Object, Text, Color)
+
+    if not Object then
+        return
+    end
+
+    if Object:FindFirstChild("HPGESP") then
+        return
+    end
+
+    local Part =
+        Object:IsA("BasePart")
+        and Object
+        or Object:FindFirstChildOfClass("BasePart")
+
+    if not Part then
+        return
+    end
+
+    local Billboard =
+        Instance.new("BillboardGui")
+
+    Billboard.Name = "HPGESP"
+    Billboard.Parent = Part
+
+    Billboard.Size = UDim2.new(0,100,0,25)
+    Billboard.AlwaysOnTop = true
+
+    local Label =
+        Instance.new("TextLabel")
+
+    Label.Parent = Billboard
+    Label.Size = UDim2.new(1,0,1,0)
+
+    Label.BackgroundTransparency = 1
+
+    Label.Text = Text
+    Label.TextColor3 = Color
+    Label.Font = Enum.Font.Code
+    Label.TextSize = 14
+
+    local Highlight =
+        Instance.new("Highlight")
+
+    Highlight.Parent = Object
+    Highlight.FillColor = Color
+    Highlight.FillTransparency = .5
+end
+
+table.insert(HPG.Cache.Threads, task.spawn(function()
+
+    while HPG.Running do
+
+        task.wait(1)
+
+        Diagnostics:Protect("ESP", function()
+
+            for _, Object in pairs(
+                Workspace:GetChildren()
+            ) do
+
+                if HPG.Config.FoodESP then
+
+                    if string.find(
+                        string.lower(Object.Name),
+                        "pizza"
+                    ) then
+
+                        ApplyESP(
+                            Object,
+                            "FOOD",
+                            Color3.fromRGB(
+                                255,
+                                170,
+                                0
+                            )
+                        )
+                    end
+                end
+
+                if HPG.Config.MaterialESP then
+
+                    if string.find(
+                        string.lower(Object.Name),
+                        "stick"
+                    ) then
+
+                        ApplyESP(
+                            Object,
+                            "RESOURCE",
+                            Color3.fromRGB(
+                                0,
+                                255,
+                                120
+                            )
+                        )
+                    end
+                end
+
+                if HPG.Config.LandmarkESP then
+
+                    if string.find(
+                        string.lower(Object.Name),
+                        "spawn"
+                    ) then
+
+                        ApplyESP(
+                            Object,
+                            "LANDMARK",
+                            Color3.fromRGB(
+                                255,
+                                0,
+                                255
+                            )
+                        )
                     end
                 end
             end
-        else
-            AlarmLabel.Text = "🚨 Threat Metrics: SECURE"
-            AlarmLabel.TextColor3 = Color3.fromRGB(0, 220, 110)
-            HPG_Engine.State.IsEvading = false
-            if HPG_Engine.State.SpeedOverdriveActive then
-                local humanoid = GetHumanoid()
-                if humanoid then humanoid.WalkSpeed = HPG_Engine.Config.WalkSpeed end
-                HPG_Engine.State.SpeedOverdriveActive = false
-            end
-        end
+        end)
     end
 end))
 
---========================================================================================
--- FEATURE BLOCK 4: AUTOMATED VITALS METRICS AND EATING ENGINE (PATCHED)
---========================================================================================
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(0.5)
-        local lp = Players.LocalPlayer
-        local food = lp:GetAttribute("Food") or lp:GetAttribute("Hunger") or 100
-        local water = lp:GetAttribute("Water") or lp:GetAttribute("Thirst") or 100
-        local bunker = lp:GetAttribute("AssignedBunkerName") or "None"
-        
-        FoodLabel.Text = "🍖 Food Cache: " .. tostring(food) .. "%"
-        WaterLabel.Text = "💧 Hydration: " .. tostring(water) .. "%"
-        TargetBunkerLabel.Text = "🏠 Shelter Asset: " .. tostring(bunker)
-        
-        if HPG_Engine.Config.AutoConsumeVitals and (food < 35 or water < 35) then
-            local backpack = lp:FindFirstChild("Backpack")
-            local humanoid = GetHumanoid()
-            if backpack and humanoid then
-                for _, tool in ipairs(backpack:GetChildren()) do
-                    if table.find(HPG_Engine.Cache.Consumables, tool.Name) then
-                        humanoid:EquipTool(tool)
-                        task.wait(0.05)
-                        tool:Activate()
-                        task.wait(0.3)
-                        tool:Deactivate()
-                        break
+--// =========================================================
+--// FURNITURE SCANNER
+--// =========================================================
+
+local function ScanFurniture()
+
+    table.clear(HPG.Cache.Furniture)
+
+    for _, Object in pairs(
+        Workspace:GetDescendants()
+    ) do
+
+        if Object:IsA("Model") then
+
+            local Lower =
+                string.lower(Object.Name)
+
+            if string.find(Lower, "chair")
+            or string.find(Lower, "table")
+            or string.find(Lower, "sofa") then
+
+                table.insert(
+                    HPG.Cache.Furniture,
+                    Object
+                )
+            end
+        end
+    end
+
+    Diagnostics:Log(
+        "FurnitureScanner",
+        "Detected "..#HPG.Cache.Furniture
+    )
+end
+
+--// =========================================================
+--// RENDER SYSTEM
+--// =========================================================
+
+table.insert(
+    HPG.Cache.Connections,
+
+    RunService.RenderStepped:Connect(function()
+
+        Diagnostics:Protect("RenderLoop", function()
+
+            local Character =
+                Utility:GetCharacter()
+
+            local Root =
+                Utility:GetRoot()
+
+            local Humanoid =
+                Utility:GetHumanoid()
+
+            if not Character
+            or not Root
+            or not Humanoid then
+                return
+            end
+
+            if HPG.Config.Noclip then
+
+                for _, Part in pairs(
+                    Character:GetDescendants()
+                ) do
+
+                    if Part:IsA("BasePart") then
+                        Part.CanCollide = false
                     end
+                end
+            end
+
+            if HPG.Config.Fullbright then
+
+                Lighting.Ambient =
+                    Color3.new(1,1,1)
+
+                Lighting.OutdoorAmbient =
+                    Color3.new(1,1,1)
+
+                Lighting.Brightness = 2
+            end
+
+            if HPG.Config.Fly then
+
+                local Camera =
+                    Workspace.CurrentCamera
+
+                local Direction =
+                    Vector3.zero
+
+                if UserInputService:IsKeyDown(
+                    Enum.KeyCode.W
+                ) then
+                    Direction +=
+                        Camera.CFrame.LookVector
+                end
+
+                if UserInputService:IsKeyDown(
+                    Enum.KeyCode.S
+                ) then
+                    Direction -=
+                        Camera.CFrame.LookVector
+                end
+
+                if UserInputService:IsKeyDown(
+                    Enum.KeyCode.A
+                ) then
+                    Direction -=
+                        Camera.CFrame.RightVector
+                end
+
+                if UserInputService:IsKeyDown(
+                    Enum.KeyCode.D
+                ) then
+                    Direction +=
+                        Camera.CFrame.RightVector
+                end
+
+                Root.Velocity =
+                    Direction
+                    * HPG.Config.FlySpeed
+            end
+        end)
+    end)
+)
+
+--// =========================================================
+--// INFINITE JUMP
+--// =========================================================
+
+table.insert(
+    HPG.Cache.Connections,
+
+    UserInputService.JumpRequest:Connect(function()
+
+        Diagnostics:Protect("InfiniteJump", function()
+
+            if HPG.Config.InfiniteJump
+            and HPG.State.ThreatDetected then
+
+                local Humanoid =
+                    Utility:GetHumanoid()
+
+                if Humanoid then
+
+                    Humanoid:ChangeState(
+                        Enum.HumanoidStateType.Jumping
+                    )
+                end
+            end
+        end)
+    end)
+)
+
+--// =========================================================
+--// MAIN TAB
+--// =========================================================
+
+MainTab:CreateInput({
+
+    Name = "WalkSpeed",
+
+    PlaceholderText = "16",
+
+    Callback = function(Value)
+
+        local Number =
+            tonumber(Value)
+
+        if Number then
+            HPG.Config.WalkSpeed =
+                Number
+        end
+    end
+})
+
+MainTab:CreateToggle({
+
+    Name = "Fullbright",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.Fullbright =
+            Value
+    end
+})
+
+MainTab:CreateToggle({
+
+    Name = "Auto Snatcher",
+
+    CurrentValue = true,
+
+    Callback = function(Value)
+
+        HPG.Config.AutoSnatcher =
+            Value
+    end
+})
+
+MainTab:CreateToggle({
+
+    Name = "Auto Consume",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.AutoVitals =
+            Value
+    end
+})
+
+--// =========================================================
+--// MOVEMENT TAB
+--// =========================================================
+
+MovementTab:CreateToggle({
+
+    Name = "Fly",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.Fly =
+            Value
+    end
+})
+
+MovementTab:CreateToggle({
+
+    Name = "Noclip",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.Noclip =
+            Value
+    end
+})
+
+MovementTab:CreateButton({
+
+    Name = "Click Teleport Tool",
+
+    Callback = function()
+
+        local Backpack =
+            LocalPlayer:FindFirstChild(
+                "Backpack"
+            )
+
+        if Backpack then
+
+            local Tool =
+                Instance.new("Tool")
+
+            Tool.Name =
+                "HPG Warp Tool"
+
+            Tool.RequiresHandle = false
+
+            Tool.Parent = Backpack
+
+            Tool.Activated:Connect(function()
+
+                local Mouse =
+                    LocalPlayer:GetMouse()
+
+                local Root =
+                    Utility:GetRoot()
+
+                if Root and Mouse.Hit then
+
+                    Root.CFrame =
+                        CFrame.new(
+                            Mouse.Hit.Position
+                            + Vector3.new(0,3,0)
+                        )
+                end
+            end)
+        end
+    end
+})
+
+--// =========================================================
+--// ESP TAB
+--// =========================================================
+
+ESPTab:CreateToggle({
+
+    Name = "Food ESP",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.FoodESP =
+            Value
+    end
+})
+
+ESPTab:CreateToggle({
+
+    Name = "Material ESP",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.MaterialESP =
+            Value
+    end
+})
+
+ESPTab:CreateToggle({
+
+    Name = "Landmark ESP",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.LandmarkESP =
+            Value
+    end
+})
+
+--// =========================================================
+--// THREAT TAB
+--// =========================================================
+
+ThreatTab:CreateToggle({
+
+    Name = "Threat Run",
+
+    CurrentValue = true,
+
+    Callback = function(Value)
+
+        HPG.Config.ThreatRun =
+            Value
+    end
+})
+
+ThreatTab:CreateToggle({
+
+    Name = "Panic Warp",
+
+    CurrentValue = false,
+
+    Callback = function(Value)
+
+        HPG.Config.PanicWarp =
+            Value
+    end
+})
+
+ThreatTab:CreateToggle({
+
+    Name = "Infinite Jump",
+
+    CurrentValue = true,
+
+    Callback = function(Value)
+
+        HPG.Config.InfiniteJump =
+            Value
+    end
+})
+
+--// =========================================================
+--// ASSETS TAB
+--// =========================================================
+
+AssetsTab:CreateButton({
+
+    Name = "Scan Furniture",
+
+    Callback = function()
+
+        ScanFurniture()
+
+        Utility:Notify(
+            "Furniture",
+            "Scan Complete"
+        )
+    end
+})
+
+AssetsTab:CreateButton({
+
+    Name = "Bring Furniture",
+
+    Callback = function()
+
+        local Root =
+            Utility:GetRoot()
+
+        if Root then
+
+            for _, Furniture in pairs(
+                HPG.Cache.Furniture
+            ) do
+
+                local Part =
+                    Furniture:
+                    FindFirstChildOfClass(
+                        "BasePart"
+                    )
+
+                if Part then
+
+                    Part.CFrame =
+                        Root.CFrame
+                        * CFrame.new(0,0,-5)
                 end
             end
         end
     end
-end))
+})
 
---========================================================================================
--- FEATURE BLOCK 5: AUTOMATIC SERVER CLOCK RE-SYNCHRONIZATION LAYER
---========================================================================================
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(1.0)
-        local isNight = (Lighting.ClockTime >= 18 or Lighting.ClockTime <= 6)
-        PhaseLabel.Text = isNight and "⏳ Cycle: Night Phase" or "⏳ Cycle: Day Phase"
-        
-        if HPG_Engine.Config.AutoClockSync then
-            HPG_Engine.State.IsNightTime = isNight
-            if isNight then
-                HPG_Engine.Config.Fullbright = true
-            else
-                HPG_Engine.Config.Fullbright = false
-            end
-        end
+--// =========================================================
+--// UTILITY TAB
+--// =========================================================
+
+UtilityTab:CreateButton({
+
+    Name = "Rejoin Server",
+
+    Callback = function()
+
+        TeleportService:Teleport(
+            game.PlaceId,
+            LocalPlayer
+        )
     end
-end))
+})
 
---========================================================================================
--- FEATURE BLOCK 6: DEDICATED ANTI-AFK DISCONNECT IMMUNITY ANCHOR
---========================================================================================
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(15)
-        if HPG_Engine.Config.AntiAfkProtection then
+UtilityTab:CreateButton({
+
+    Name = "Destroy Interface",
+
+    Callback = function()
+
+        HPG.Running = false
+
+        HUD:Destroy()
+
+        for _, Connection in pairs(
+            HPG.Cache.Connections
+        ) do
+
             pcall(function()
-                VirtualUser:CaptureController()
-                VirtualUser:ClickButton2(Vector2.new(0,0))
+                Connection:Disconnect()
             end)
         end
-    end
-end))
 
---========================================================================================
--- FEATURE BLOCK 7: ENVIRONMENTAL WORLD ESP AND HIGHLIGHT SYSTEM
---========================================================================================
-local function ApplyEsp(Object, Text, Color)
-    if not Object or Object:FindFirstChild("HPG_ObjectiveESP") then return end
-    local p = Object:IsA("BasePart") and Object or Object:FindFirstChildOfClass("BasePart") or Object:FindFirstChild("Handle")
-    if not p then return end
-    
-    local gui = Instance.new("BillboardGui", p)
-    gui.Name = "HPG_ObjectiveESP"
-    gui.AlwaysOnTop = true
-    gui.Size = UDim2.new(0, 100, 0, 25)
-    
-    local lbl = Instance.new("TextLabel", gui)
-    lbl.Size = UDim2.new(1,0,1,0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = Text
-    lbl.TextColor3 = Color
-    lbl.Font = Enum.Font.SourceSansBold
-    lbl.TextSize = 13
-    
-    local hl = Instance.new("Highlight", Object)
-    hl.Name = "HPG_ObjectiveHighlight"
-    hl.FillColor = Color
-    hl.FillTransparency = 0.7
-    
-    table.insert(HPG_Engine.State.ActiveEspObjects, {Object = Object, Gui = gui, High = hl})
-end
+        for _, Thread in pairs(
+            HPG.Cache.Threads
+        ) do
 
-local function ClearEsp()
-    for _, item in ipairs(HPG_Engine.State.ActiveEspObjects) do
-        if item.Gui then item.Gui:Destroy() end
-        if item.High then item.High:Destroy() end
-    end
-    table.clear(HPG_Engine.State.ActiveEspObjects)
-end
-
-table.insert(HPG_Engine.Cache.Threads, task.spawn(function()
-    while HPG_Engine._IS_RUNNING do
-        task.wait(1.0)
-        if not HPG_Engine.Config.EspFood and not HPG_Engine.Config.EspMaterials and not HPG_Engine.Config.EspLandmarks then
-            ClearEsp()
-        else
-            for _, item in ipairs(Workspace:GetChildren()) do
-                if HPG_Engine.Config.EspFood then
-                    if table.find({"Pizza", "Burger", "Donut"}, item.Name) then
-                        ApplyEsp(item, "🍔 " .. item.Name, Color3.fromRGB(255, 160, 10))
-                    elseif table.find({"Cola", "BloxyCola", "WaterBottle"}, item.Name) then
-                        ApplyEsp(item, "💧 " .. item.Name, Color3.fromRGB(10, 170, 255))
-                    end
-                end
-                if HPG_Engine.Config.EspMaterials and item:IsA("Model") and table.find({"Stick", "Stone", "Bush"}, item.Name) then
-                    ApplyEsp(item, "🌿 Node: " .. item.Name, Color3.fromRGB(10, 240, 130))
-                end
-                if HPG_Engine.Config.EspLandmarks and item:IsA("BasePart") and string.find(string.lower(item.Name), "spawn") then
-                    ApplyEsp(item, "🚩 Location Target", Color3.fromRGB(220, 80, 255))
-                end
-            end
-        end
-    end
-end))
-
---========================================================================================
--- FEATURE BLOCK 8: NATIVE RENDER STEPPED SYSTEMS RUNNER (NOCLIP / FULLBRIGHT / FLIGHT)
---========================================================================================
-table.insert(HPG_Engine.Cache.Connections, RunService.RenderStepped:Connect(function()
-    local root = GetRootPart()
-    local humanoid = GetHumanoid()
-    if not root or not humanoid then return end
-    
-    if HPG_Engine.Config.Noclip then
-        for _, part in ipairs(Players.LocalPlayer.Character:GetDescendants()) do
-            if part:IsA("BasePart") then part.CanCollide = false end
-        end
-    end
-    
-    if HPG_Engine.Config.Fullbright then
-        Lighting.Ambient = Color3.fromRGB(255,255,255)
-        Lighting.OutdoorAmbient = Color3.fromRGB(255,255,255)
-    end
-    
-    if not HPG_Engine.Config.FlyEnabled and not HPG_Engine.State.SpeedOverdriveActive then
-        humanoid.WalkSpeed = HPG_Engine.Config.WalkSpeed
-    end
-    
-    if HPG_Engine.Config.FlyEnabled and not HPG_Engine.Config.TweenFlyActive then
-        local cam = Workspace.CurrentCamera
-        if cam then
-            local dir = V3_ZERO
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
-            root.Velocity = dir * HPG_Engine.Config.FlySpeed
-        end
-    end
-end))
-
---========================================================================================
--- FEATURE BLOCK 9: INFINITE YIELD BACKEND INTERCEPT CHAT PARSER PROXY
---========================================================================================
-table.insert(HPG_Engine.Cache.Connections, Players.LocalPlayer.Chatted:Connect(function(msg)
-    local args = string.split(string.lower(msg), " ")
-    if args[1] == "/w" and args[2] then
-        local cmd = args[2]
-        if cmd == "speed" and args[3] then
-            HPG_Engine.Config.WalkSpeed = tonumber(args[3]) or 16
-        elseif cmd == "fly" then
-            HPG_Engine.Config.FlyEnabled = not HPG_Engine.Config.FlyEnabled
-        elseif cmd == "noclip" then
-            HPG_Engine.Config.Noclip = not HPG_Engine.Config.Noclip
-        elseif cmd == "emergency" then
-            local bName = Players.LocalPlayer:GetAttribute("AssignedBunkerName")
-            local r = GetRootPart()
-            if r and bName and Workspace:FindFirstChild("Bunkers") and Workspace.Bunkers:FindFirstChild(bName) then
-                local spawn = Workspace.Bunkers[bName]:FindFirstChild("SpawnLocation")
-                if spawn then r.CFrame = spawn.CFrame + V3_NEW(0,3,0) end
-            end
-        end
-    end
-end))
-
---========================================================================================
--- FEATURE BLOCK 10: USER INPUT HANDLERS (INFINITE JUMP INTERCEPTOR)
---========================================================================================
-table.insert(HPG_Engine.Cache.Connections, UserInputService.JumpRequest:Connect(function()
-    if (HPG_Engine.Config.EvasionMethod == "Infinite Jump" or HPG_Engine.Config.EvasionMethod == "Both") and HPG_Engine.State.IsEvading then
-        local hum = GetHumanoid()
-        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-    end
-end))
-
---========================================================================================
--- FEATURE BLOCK 11: CORE INTERFACE REGISTER & USER INTERFACE CALLBACK COMPILING
---========================================================================================
-
--- Tab 1: Controls Initialization
-SafelyExecute(function()
-    Tabs.Controls:CreateDropdown({Name = "Active Domain Matrix Engine", Options = {"None", "Unlimited Void", "Malevolent Shrine"}, CurrentOption = "None", MultipleOptions = false, Callback = function(s) HPG_Engine.Config.ActiveDomain = s[1] or s end})
-    Tabs.Controls:CreateSlider({Name = "Domain Target Vector Radius", Min = 20, Max = 150, CurrentValue = 60, Increment = 5, Callback = function(v) HPG_Engine.Config.DomainRadius = v end})
-    Tabs.Controls:CreateToggle({Name = "Auto Match Time/Clock Engine", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AutoClockSync = v end})
-    Tabs.Controls:CreateToggle({Name = "Auto Ground Supply Magnet", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AutoSupplySnatcher = v end})
-    Tabs.Controls:CreateToggle({Name = "Auto Consumption Vitals Engine", CurrentValue = false, Callback = function(v) HPG_Engine.Config.AutoConsumeVitals = v end})
-    Tabs.Controls:CreateToggle({Name = "Persistent Anti-AFK Protection", CurrentValue = true, Callback = function(v) HPG_Engine.Config.AntiAfkProtection = v end})
-    Tabs.Controls:CreateButton({Name = "Complete System Core Shutdown", Callback = function()
-        HPG_Engine._IS_RUNNING = false
-        if HudGui then HudGui:Destroy() end
-        for _, c in ipairs(HPG_Engine.Cache.Connections) do pcall(c.Disconnect, c) end
-        for _, t in ipairs(HPG_Engine.Cache.Threads) do pcall(task.cancel, t) end
-        ClearEsp()
-        if getgenv().Rayfield then getgenv().Rayfield:Destroy() end
-    end})
-end, "Tabs.Controls Registration")
-
--- Tab 2: Movement Initialization
-SafelyExecute(function()
-    Tabs.Movement:CreateInput({Name = "Target Vector Walkspeed", PlaceholderText = "16", RemoveTextAfterFocusLost = false, Callback = function(t) HPG_Engine.Config.WalkSpeed = tonumber(t) or 16 end})
-    Tabs.Movement:CreateToggle({Name = "Linear Physics Flight Mechanism", CurrentValue = false, Callback = function(v) HPG_Engine.Config.FlyEnabled = v HPG_Engine.Config.TweenFlyActive = false end})
-    Tabs.Movement:CreateToggle({Name = "Anti-Cheat Bypass Flight Layer", CurrentValue = false, Callback = function(v) HPG_Engine.Config.FlyEnabled = v HPG_Engine.Config.TweenFlyActive = v end})
-    Tabs.Movement:CreateToggle({Name = "Noclip Part-Collision Bypass", CurrentValue = false, Callback = function(v) HPG_Engine.Config.Noclip = v end})
-    Tabs.Movement:CreateButton({Name = "Get Click-to-Teleport Tool Asset", Callback = function()
-        local bp = Players.LocalPlayer:FindFirstChild("Backpack")
-        if bp then
-            local t = Instance.new("Tool", bp)
-            t.Name = "HPG Click Warp"
-            t.RequiresHandle = false
-            t.Activated:Connect(function()
-                local root = GetRootPart()
-                local mouse = Players.LocalPlayer:GetMouse()
-                if root and mouse.Hit then root.CFrame = CF_NEW(mouse.Hit.Position + V3_NEW(0,3,0)) end
+            pcall(function()
+                task.cancel(Thread)
             end)
         end
-    end})
-    Tabs.Movement:CreateButton({Name = "Re-Render Structural Camouflage Morph", Callback = function()
-        local char = GetLocalCharacter()
-        if char then
-            for _, part in ipairs(char:GetChildren()) do
-                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                    part.Color = Color3.fromRGB(30, 30, 35)
-                    part.Material = Enum.Material.CorrodedMetal
-                end
-            end
-        end
-    end})
-end, "Tabs.Movement Registration")
 
--- Tab 3: Teleport & Threats Initialization
-SafelyExecute(function()
-    Tabs.Teleport:CreateDropdown({Name = "Evasion Avoidance Selection", Options = {"Infinite Jump", "Reactive Run", "Both"}, CurrentOption = "Both", MultipleOptions = false, Callback = function(s) HPG_Engine.Config.EvasionMethod = s[1] or s end})
-    Tabs.Teleport:CreateToggle({Name = "Panic Critical Base Teleport", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EmergencyWarp = v end})
-    Tabs.Teleport:CreateButton({Name = "Force Teleport to Home Base", Callback = function()
-        local bName = Players.LocalPlayer:GetAttribute("AssignedBunkerName")
-        local r = GetRootPart()
-        if r and bName and Workspace:FindFirstChild("Bunkers") and Workspace.Bunkers:FindFirstChild(bName) then
-            local spawn = Workspace.Bunkers[bName]:FindFirstChild("SpawnLocation")
-            if spawn then r.CFrame = spawn.CFrame + V3_NEW(0,3,0) end
-        end
-    end})
-    Tabs.Teleport:CreateButton({Name = "Warp to Safe Trading Output Sector", Callback = function()
-        local r = GetRootPart()
-        if r then r.CFrame = CF_NEW(143, 5, -118) end
-    end})
-    Tabs.Teleport:CreateButton({Name = "Trigger Instant Clean Server Hop", Callback = function()
-        if #Players:GetPlayers() > 1 then TeleportService:Teleport(game.PlaceId, Players.LocalPlayer) end
-    end})
+        Rayfield:Destroy()
+    end
+})
 
-    -- Waypoint Registration Sub-Block
-    Tabs.Teleport:CreateInput({Name = "Waypoint Registry Key Label", PlaceholderText = "Spot_1", RemoveTextAfterFocusLost = false, Callback = function(t) if t ~= "" then HPG_Engine.State.WaypointNameInput = t end end})
-    Tabs.Teleport:CreateButton({Name = "Write Current Vector Coordinates (+)", Callback = function()
-        local r = GetRootPart()
-        if r then HPG_Engine.State.Checkpoints[HPG_Engine.State.WaypointNameInput] = r.CFrame end
-    end})
-    Tabs.Teleport:CreateButton({Name = "Execute Warp to Saved Target Coordinates", Callback = function()
-        local r = GetRootPart()
-        local savedCF = HPG_Engine.State.Checkpoints[HPG_Engine.State.WaypointNameInput]
-        if r and savedCF then r.CFrame = savedCF end
-    end})
-end, "Tabs.Teleport Registration")
-
--- Tab 4: Assets & Radar Highlights Initialization
-SafelyExecute(function()
-    Tabs.Assets:CreateToggle({Name = "Draw Food Proximity ESP Visualizers", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspFood = v end})
-    Tabs.Assets:CreateToggle({Name = "Draw Resource Nodes ESP Visualizers", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspMaterials = v end})
-    Tabs.Assets:CreateToggle({Name = "Draw Map Landmark Navigation Highlights", CurrentValue = false, Callback = function(v) HPG_Engine.Config.EspLandmarks = v end})
-
-    Tabs.Assets:CreateButton({Name = "Execute Sector Grid Scan for Furnitures", Callback = function()
-        table.clear(HPG_Engine.State.DetectedFurnitures)
-        for _, item in ipairs(Workspace:GetDescendants()) do
-            if item:IsA("Model") and (item:FindFirstChild("Furniture") or string.find(string.lower(item.Name), "chair") or string.find(string.lower(item.Name), "table")) then
-                HPG_Engine.State.DetectedFurnitures[item.Name] = item
-            end
-        end
-    end})
-    Tabs.Assets:CreateButton({Name = "Bring All Detected Sector Objects to Player", Callback = function()
-        local r = GetRootPart()
-        if r then
-            for _, f in pairs(HPG_Engine.State.DetectedFurnitures) do
-                if f and f.Parent then
-                    local p = f:IsA("BasePart") and f or f:FindFirstChildOfClass("BasePart")
-                    if p then p.CFrame = r.CFrame * CF_NEW(0, 0, -5) end
-                end
-            end
-        end
-    end})
-end, "Tabs.Assets Registration")
-
-SystemNotify("Exploded Engine Operational", "All systems explicitly separated and compiled successfully.")
+--// =========================================================
+--//
